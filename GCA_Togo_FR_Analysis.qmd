@@ -1,0 +1,207 @@
+---
+title: "aMaizing Endline Analysis"
+author: "CGIAR"
+format: html   #  # docx
+editor: visual
+---
+
+```{r, include=FALSE}
+## Clear the environment
+
+rm(list = ls())
+
+```
+
+```{r, include=FALSE}
+
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE, include=FALSE)
+```
+
+```{r, include=FALSE}
+## Loading necessary libraries
+
+library(tidyverse) # includes the dplyr, ggplot2, tidyr, readr, stringr, forcats, tibble packages
+library(readxl)
+library(Hmisc)
+library(labelled)
+library(magrittr)
+library(datawizard)
+library(gtsummary)
+library(gt)
+library(kableExtra)
+library(flextable)
+library(splitstackshape)
+library(lubridate)
+library(foreign)
+library(haven)
+library(viridis)
+library(ggthemes)
+library(hrbrthemes)
+library(patchwork)
+library(gridExtra)
+library(scales)
+library(reshape2)
+library(janitor)
+library(dlookr)
+library(summarytools)
+library(vcd)
+library(tidyquant)
+```
+
+
+
+
+
+## G2. In your opinion, what is the MAIN benefit of having crop insurance?
+
+### Preparing data for sorted heatmap
+
+```{r}
+
+# cross-tabs - method 1
+
+crostab_1 <- amaizing_endlinedata_New_v2 %>%
+  filter(!is.na(g2) & g2 != "Don’t know") %>%
+  group_by(b6, g2) %>%
+  tally() %>% # Similar to n()
+  mutate(percent = round((n/sum(n))*100,1)) %>%
+  ungroup() %>%
+  dplyr::select(-n) %>%
+  spread(g2, percent) %>% # The variable specified here (g2) forms the columns in the "spread" crosstab
+ # replace_na(list("Don’t know" = 0, "Improved access to loans" = 0, "Protection against weather-related risks" = 0, "Stability in income during challenging seasons" = 0)) %>%
+  arrange(-`Financial compensation`) %>%
+  mutate(b6 = forcats::fct_reorder(b6, `Financial compensation`)) %>%
+  gather(key = "g2", value = "percent", `Financial compensation`:`Stability in income during challenging seasons`)
+
+crostab_1
+```
+
+### Sorted heatmap
+
+```{r warning=FALSE}
+crostab_1 %>%
+  ggplot(aes(g2,b6)) +
+  
+  # Geometries
+  
+  geom_tile(aes(fill = percent)) +
+  geom_text(aes(label = percent, family = "Verdana", size = 3)) + 
+  
+  
+  # Formatting
+  
+  coord_cartesian( expand = FALSE) +
+  scale_fill_gradient(low = "white", high = palette_light()[1]) + 
+  labs(
+    x = "Benefits",
+    y = "County"
+  ) +
+
+theme_bw() +
+  theme(
+    axis.text.x = element_text(angle = 90, hjust = 1, color = "black", family = "Verdana"),
+    axis.text.y = element_text(color = "black", family = "Verdana")
+    ) 
+
+
+  
+```
+
+```{r warning=FALSE}
+
+unique(amaizing_endlinedata_New_v2$g2)
+
+data_gender_treat <- amaizing_endlinedata_New_v2 %>%
+  dplyr::select(b2, c2, b6, g2) %>% # gender, t/c, county, perceived insurance benefit
+  filter(!is.na(g2) & g2 != "Don’t know" & g2 == "Protection against weather-related risks") %>%
+  mutate(
+    gender_treat = paste(b2,"-", c2)
+    #new_var_2 = paste(b6, "-", g2)
+    
+    ) %>%
+  group_by(b6, gender_treat) %>%
+  tally() %>% # Similar to n()
+  mutate(percent = round((n*100/sum(n)),1)) #%>%
+  # ungroup() %>%
+  # dplyr::select(-n) %>%
+  # spread(gender_treat, percent) %>% # spread(variable to form columns, values)
+  # #select(b6, `Male - Yes`, `Female - Yes`, `Male - No`, `Female - No`) %>%
+  # arrange(-`Male - No`) %>%
+  # mutate(b6 = forcats::fct_reorder(b6, `Male - No`)) %>%
+  # gather(key = "gender_treat", value = "percent", `Female - No`:`Male - Yes`) # Last part is colimns to collapse
+
+
+
+# The haetmap
+
+hm_gender_treat <- data_gender_treat %>%
+  ggplot(aes(gender_treat, b6)) +
+  
+  # Geometries
+  
+  geom_tile(aes(fill = percent)) +
+  geom_text(aes(label = percent), family = "Verdana", size = 6) + 
+  
+  
+  # Formatting
+  
+  coord_cartesian( expand = FALSE) +
+  scale_fill_gradient(low = "white", high = palette_light()[1]) + 
+  labs(
+    title = "Protection against weather-related risks",
+    x = "gender-treat",
+    y = "County"
+  ) +
+
+theme_bw() +
+  
+  theme(
+    axis.text.x = element_text(family = "Verdana", size = 18, color = "black"), # "Times New Roman"
+    axis.text.y = element_text(family = "Verdana", size = 18, color = "black"),
+    axis.title.x = element_text(family = "Verdana", size = 18, color = "black"),
+    axis.title.y = element_text(family = "Verdana", size = 18, color = "black"),
+    legend.title = element_text(family = "Verdana", size = 18, color = "black"),
+    legend.text = element_text(family = "Verdana", size = 18, color = "black"),
+    plot.title = element_text(family = "Verdana", size = 18, color = "black"),
+    plot.subtitle = element_text(family = "Verdana", size = 18, color = "black"),
+    plot.caption = element_text(family = "Verdana", size = 18, color = "black"),
+    strip.text = element_text(family = "Verdana", size = 18, color = "black") #,
+    #plot.margin = margin(t = 1, b = 1, l = 0.5, r = 0.5, unit = "cm")
+    
+  ) 
+  
+  
+  # theme(
+  #   axis.text.x = element_text(angle = 90, hjust = 1, color = "black", family = "Verdana", size = 18),
+  #   axis.text.y = element_text(color = "black", family = "Verdana", size = 18)
+  #   ) 
+
+hm_gender_treat
+
+# save the plot 
+ggsave(filename = "hm_gender_treat.png",
+       plot = hm_gender_treat,
+         width = 4.5,
+         height = 4,
+       dpi = "print", 
+       bg = "white")
+
+```
+
+############################################# 
+
+# 2. Adaptation strategies. If possible, we could analyze how adaptation strategies link with each risk. For example, for drought/dry spells, the most common strategies include irrigation, crop rotation, altering maize varieties, and integrating drought-tolerant maize or intercropping with beans or potatoes.
+
+# 3. Insurance and financial literacy.
+
+# 4. Willingness to purchase maize crop insurance.
+
+# 5. Preferred insurance bundles.
+
+# 6. Barriers to insurance uptake.
+
+# 7. Awareness of crop insurance available in the community.
+
+# 8. Reasons for not having insurance.
+
+# 9. Crops covered by insurance (uptake percentages)

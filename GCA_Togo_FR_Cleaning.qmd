@@ -1,0 +1,830 @@
+---
+title: "Togo Foundation Report Analysis"
+author: "CGIAR"
+format: html   #  # docx
+editor: visual
+---
+
+```{r, include=FALSE}
+## Clear the environment
+
+rm(list = ls())
+
+```
+
+```{r, include=FALSE}
+
+#knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE)#, include=FALSE)
+```
+
+## Loading data
+
+```{r}
+# Load data
+
+gca_togo_farmer <- read_excel("Farmers database facing climate variability_TOGO.xlsx", 
+    sheet = "Database")
+#View(gca_togo_farmer)
+```
+
+```{r}
+# Check number of rows and columns in data
+
+dim(gca_togo_farmer)
+
+# Print column names
+
+names(gca_togo_farmer)
+```
+
+## Cleaning data
+
+```{r}
+# Drop columns
+
+gca_togo_farmer <- gca_togo_farmer %>%
+  dplyr::select(-c(`Mobile Number 1`, `Mobile Number 2`, `Date de l'interview`))
+
+names(gca_togo_farmer)
+```
+
+```{r}
+gca_togo_farmer <- gca_togo_farmer %>%
+  rename(
+    region = "Region", 
+    prefecture = "Prefecture", # an admin level like a district
+    municipality = "Municipality",
+    district = "Administrative district",
+    village = "Village",
+    sex = "Sex",
+    age = "Age",
+    f_youth = "Female Youth",
+    f_adult = "Female Adult",
+    m_youth = "Male youth",
+    m_adult = "Male Adult" ,
+    land_size = "Land Capital (ha)"  ,
+    used_land =  "Used Land (ha)"  ,
+    hh_main_occupation = "Household Main Occupation"  ,
+    main_crop = "Main crop"   ,
+    farm_water_source = "Water source used for farming",
+    challenge = "Main Challenges in farming"
+    
+    
+  )
+
+names(gca_togo_farmer)
+```
+
+```{r}
+# Similar to crop column above
+
+unique(gca_togo_farmer$challenge)
+```
+
+## Analysis
+
+```{r}
+gca_togo_farmer <- gca_togo_farmer %>%
+  mutate(challenge = factor(challenge))
+
+unique(gca_togo_farmer$challenge)
+```
+
+```{r}
+# Overall proportion
+gca_togo_farmer |> 
+  mutate(challenge_climate = ifelse(challenge == "Climate variability", 1, 0)) %>%
+  summarise(percent_climate = mean(challenge_climate, na.rm = TRUE) * 100)
+
+```
+
+```{r}
+# climate challenges by region
+
+gca_togo_farmer %>%
+  group_by(region) %>%
+  summarise(percent_climate_regn = mean(challenge == "Climate variability", na.rm = TRUE) * 100)
+
+```
+
+```{r}
+# Main challenges by region
+
+gca_togo_farmer %>%
+  group_by(region) %>%
+  summarise(percent_climate_regn = mean(challenge == "Climate variability", na.rm = TRUE) * 100)
+
+ctable(x = gca_togo_farmer$challenge, 
+       y = gca_togo_farmer$region, 
+       prop = "c")   # Show row proportions
+
+```
+
+## climate challenges by main crop
+
+```{r}
+gca_togo_farmer |> 
+  filter(challenge == "Climate variability") |> 
+  drop_na(main_crop) |>
+  count(main_crop) |> 
+  mutate(percent = round(100 * n / sum(n), 1))
+
+```
+
+```{r}
+# climate challenges by main crop
+
+gca_togo_farmer %>%
+  group_by(main_crop) %>%
+  summarise(percent_climate_crop = mean(challenge == "Climate variability", na.rm = TRUE) * 100
+            )
+
+```
+
+## Climate variability by crop and region
+
+```{r}
+main_crop_regn <- gca_togo_farmer |> 
+  filter(challenge == "Climate variability") |> 
+  select(main_crop, region) |> 
+  drop_na()
+  
+  
+ctable(x = main_crop_regn$main_crop, 
+       y = main_crop_regn$region, 
+       prop = "c")   # Show row proportions
+```
+
+## Climate challenge by crop and gender
+
+```{r}
+main_crop_sex <- gca_togo_farmer |> 
+  filter(challenge == "Climate variability") |>
+  select(main_crop, sex) |> 
+  drop_na()
+  
+  
+ctable(x = main_crop_sex$main_crop, 
+       y = main_crop_sex$sex, 
+       prop = "c")   # Show row proportions
+
+
+```
+
+# Are particular crops or regions associated with higher perceived exposure?
+
+```{r}
+main_crop_sex <- gca_togo_farmer |> 
+  filter(challenge == "Climate variability") |>
+  select(main_crop, region) |> 
+  drop_na()
+  
+  
+ctable(x = main_crop_sex$main_crop, 
+       y = main_crop_sex$region, 
+       prop = "c")   # Show row proportions
+
+
+```
+
+```{r}
+# Get counts
+region_counts <- table(main_crop_sex$region)
+
+# Get proportions
+region_props <- prop.table(region_counts)
+
+# Combine into a summary table
+region_summary <- data.frame(
+  Region = names(region_counts),
+  Count = as.vector(region_counts),
+  Proportion = round(100 * as.vector(region_props), 1)  # in percentage
+)
+
+# Add total row
+region_total <- data.frame(
+  Region = "Total",
+  Count = sum(region_summary$Count),
+  Proportion = round(sum(region_summary$Proportion), 1)  # should be 100
+)
+
+# Bind the total row
+region_summary <- rbind(region_summary, region_total)
+
+# View the result
+print(region_summary)
+
+```
+
+# 2.
+
+## What are the dominant crop–water source combinations across regions?
+
+### main_crop, farm_water_source, region==centrale
+
+```{r}
+main_crop_fws <- gca_togo_farmer |> 
+  filter(region == "CENTRALE") |>
+  select(main_crop, farm_water_source) |> 
+  drop_na()
+  
+  
+ctable(x = main_crop_fws$main_crop, 
+       y = main_crop_fws$farm_water_source, 
+       prop = "r")   # Show row proportions
+
+
+```
+
+# main_crop, farm_water_source, region==centrale
+
+```{r}
+main_crop_fws <- gca_togo_farmer |> 
+  filter(region == "PLATEAUX-EST") |>
+  select(main_crop, farm_water_source) |> 
+  drop_na()
+  
+  
+ctable(x = main_crop_fws$main_crop, 
+       y = main_crop_fws$farm_water_source, 
+       prop = "r")   # Show row proportions
+
+
+```
+
+# What proportion of farmers rely solely on rainfed systems?
+
+Stats rainfed vs irrigated
+
+```{r}
+# All regions
+gca_togo_farmer %>%
+  mutate(water_type = ifelse(farm_water_source == "Rain", "Rainfed", "Irrigated/Other")) %>%
+  count(water_type) %>%
+  mutate(percent = round(100 * n / sum(n), 1))
+
+```
+
+```{r}
+# centrale
+
+gca_togo_farmer %>%
+  filter(region == "CENTRALE") |>
+  mutate(water_type = ifelse(farm_water_source == "Rain", "Rainfed", "Irrigated/Other")) %>%
+  count(water_type) %>%
+  mutate(percent = round(100 * n / sum(n), 1))
+
+```
+
+```{r}
+# plateaux
+gca_togo_farmer %>%
+  filter(region == "PLATEAUX-EST") |>
+  mutate(water_type = ifelse(farm_water_source == "Rain", "Rainfed", "Irrigated/Other")) %>%
+  count(water_type) %>%
+  mutate(percent = round(100 * n / sum(n), 1))
+
+```
+
+# Average landholding size rainfed vs irrigated
+
+## Check outliers in land size
+
+```{r}
+# Box-plot
+
+boxplot(gca_togo_farmer$land_size)
+
+# Step 1: Calculate IQR bounds
+q1 <- quantile(gca_togo_farmer$land_size, 0.25, na.rm = TRUE)
+q3 <- quantile(gca_togo_farmer$land_size, 0.75, na.rm = TRUE)
+iqr <- q3 - q1
+
+# Step 2: Define lower and upper bounds
+lower_bound <- q1 - 1.5 * iqr
+upper_bound <- q3 + 1.5 * iqr
+
+# Step 3: Filter outliers
+land_size_outliers <- gca_togo_farmer %>%
+  filter(land_size < lower_bound | land_size > upper_bound)
+
+# View the outliers
+land_size_outliers
+
+# Drop the outliers
+
+land_size_clean <- gca_togo_farmer %>%
+  filter(land_size >= lower_bound & land_size <= upper_bound)
+land_size_clean
+
+```
+
+## Check outliers in used land
+
+```{r}
+# Box-plot
+
+# boxplot(land_size_clean$used_land)
+# 
+# # Step 1: Calculate IQR bounds
+# q1 <- quantile(gca_togo_farmer$used_land, 0.25, na.rm = TRUE)
+# q3 <- quantile(gca_togo_farmer$used_land, 0.75, na.rm = TRUE)
+# iqr <- q3 - q1
+# 
+# # Step 2: Define lower and upper bounds
+# lower_bound <- q1 - 1.5 * iqr
+# upper_bound <- q3 + 1.5 * iqr
+# 
+# # Step 3: Filter outliers
+# used_land_outliers <- gca_togo_farmer %>%
+#   filter(used_land < lower_bound | used_land > upper_bound)
+# 
+# # View the outliers
+# used_land_outliers
+# 
+# # Drop the outliers
+# 
+# used_land_clean <- gca_togo_farmer %>%
+#   filter(used_land >= lower_bound & used_land <= upper_bound)
+# used_land_clean
+
+```
+
+```{r}
+# Box-plot
+
+boxplot(land_size_clean$used_land)
+
+# Step 1: Calculate IQR bounds
+q1 <- quantile(land_size_clean$used_land, 0.25, na.rm = TRUE)
+q3 <- quantile(land_size_clean$used_land, 0.75, na.rm = TRUE)
+iqr <- q3 - q1
+
+# Step 2: Define lower and upper bounds
+lower_bound <- q1 - 1.5 * iqr
+upper_bound <- q3 + 1.5 * iqr
+
+# Step 3: Filter outliers
+used_land_outliers <- land_size_clean %>%
+  filter(used_land < lower_bound | used_land > upper_bound)
+
+# View the outliers
+used_land_outliers
+
+# Drop the outliers
+
+used_land_clean <- land_size_clean %>%
+  filter(used_land >= lower_bound & used_land <= upper_bound)
+used_land_clean
+
+```
+
+# End checking outlier
+
+```{r}
+
+used_land_clean %>%
+  mutate(water_type = ifelse(farm_water_source == "Rain", "Rainfed", "Irrigated/Other")) %>%
+  group_by(water_type) %>%
+  summarise(
+    avg_land_size = round(mean(land_size, na.rm = TRUE), 1),
+    avg_used_land = round(mean(used_land, na.rm = TRUE), 1),
+    n_farmers = n()
+  )
+
+```
+
+# disaggregate the average landholding size by gender and water source system
+
+```{r}
+used_land_clean %>%
+  mutate(water_type = ifelse(farm_water_source == "Rain", "Rainfed", "Irrigated/Other")) %>%
+  group_by(sex, water_type) %>%
+  summarise(
+    avg_land_size = round(mean(land_size, na.rm = TRUE), 1),
+    avg_used_land = round(mean(used_land, na.rm = TRUE), 1),
+    n_farmers = n(),
+    .groups = "drop"
+  )
+
+```
+
+# ###Repetition
+
+```{r}
+used_land_clean %>%
+  filter(sex == "Female") |> 
+  mutate(water_type = ifelse(farm_water_source == "Rain", "Rainfed", "Irrigated/Other")) %>%
+  group_by(water_type) %>%
+  summarise(
+    avg_land_size = round(mean(land_size, na.rm = TRUE), 1),
+    avg_used_land = round(mean(used_land, na.rm = TRUE), 1),
+    n_farmers = n(),
+    .groups = "drop"
+  )
+
+```
+
+```{r}
+used_land_clean %>%
+  filter(sex == "Male") |> 
+  mutate(water_type = ifelse(farm_water_source == "Rain", "Rainfed", "Irrigated/Other")) %>%
+  group_by(water_type) %>%
+  summarise(
+    avg_land_size = round(mean(land_size, na.rm = TRUE), 1),
+    avg_used_land = round(mean(used_land, na.rm = TRUE), 1),
+    n_farmers = n(),
+    .groups = "drop"
+  )
+
+```
+
+# ###End repetition
+
+```{r}
+
+used_land_clean %>%
+  group_by(main_crop) %>%
+  summarise(
+    avg_land_size = round(mean(land_size, na.rm = TRUE), 2),
+    avg_used_land = round(mean(used_land, na.rm = TRUE), 2),
+    #median_land_size = round(median(land_size, na.rm = TRUE), 2),
+    n_farmers = n()
+  ) %>%
+  arrange(desc(avg_used_land))
+
+```
+
+```{r}
+# Challenge by gender
+
+gca_togo_farmer %>%
+  #filter(challenge %in% c("Poor access to credit", "Poor access Inputs")) %>%
+  count(sex, challenge) %>%
+  group_by(sex) %>%
+  mutate(percent = round(100 * n / sum(n), 1)) # percentage share of each challenge within each gender
+
+```
+
+```{r}
+# Challenge by youth-led
+gca_togo_farmer %>%
+  mutate(youth_led = ifelse((f_youth + m_youth) > 0, "Youth-led", "Non-youth-led")) %>%
+  #filter(challenge %in% c("Poor access to credit", "Poor access Inputs")) %>%
+  count(youth_led, challenge) %>%
+  group_by(youth_led) %>%
+  mutate(percent = round(100 * n / sum(n), 1))
+
+```
+
+# Finetuned analaysis
+
+```{r}
+# Create the data
+land_data <- data.frame(
+  main_crop = c("Sorghum", "Soybean", "Rice", "Cashew", "Yam", "Maize", 
+                "GroundNut", "Millet", "Cassava", "Vegetables"),
+  avg_landholding = c(9.2, 7.31, 7.57, 8.59, 6.92, 6.43, 4.67, 3.7, 6.89, 5.33),
+  avg_land_used = c(5.4, 5.32, 5.29, 4.82, 4.62, 4.18, 3.33, 3.3, 3.2, 2.67)
+)
+
+# Reshape data for grouped bar chart
+land_long <- pivot_longer(land_data, 
+                          cols = c(avg_landholding, avg_land_used),
+                          names_to = "land_type",
+                          values_to = "area")
+
+# Rename levels for clarity
+land_long$land_type <- recode(land_long$land_type,
+                              "avg_landholding" = "Landholding Size",
+                              "avg_land_used" = "Land Used")
+
+# Plot
+ggplot(land_long, aes(x = reorder(main_crop, -area), y = area, fill = land_type)) +
+  geom_bar(stat = "identity", position = "dodge") +
+  labs(
+    title = "Average Landholding vs. Land Used by Crop Type",
+    x = "Main Crop",
+    y = "Area (Ha)",
+    fill = "Land Type"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+  + scale_fill_manual(values = c("Landholding Size" = "#E69F00", 
+                               "Land Used" = "#56B4E9"))
+
+
+```
+
+```{r, warning=FALSE}
+
+# Create the data
+land_data <- data.frame(
+  main_crop = c("Sorghum", "Soybean", "Rice", "Cashew", "Yam", "Maize", 
+                "GroundNut", "Millet", "Cassava", "Vegetables"),
+  avg_landholding = c(9.2, 7.31, 7.57, 8.59, 6.92, 6.43, 4.67, 3.7, 6.89, 5.33),
+  avg_land_used = c(5.4, 5.32, 5.29, 4.82, 4.62, 4.18, 3.33, 3.3, 3.2, 2.67)
+)
+
+# Reshape data for grouped bar chart
+land_long <- pivot_longer(land_data, 
+                          cols = c(avg_landholding, avg_land_used),
+                          names_to = "land_type",
+                          values_to = "area")
+
+# Rename levels for clarity
+land_long$land_type <- recode(land_long$land_type,
+                              "avg_landholding" = "Landholding Size",
+                              "avg_land_used" = "Land Used")
+
+fig_average_landSize_crop <- ggplot(land_long, aes(x = reorder(main_crop, -area), y = area, fill = land_type)) +
+  geom_bar(stat = "identity", position = position_dodge(width = 0.9)) +
+  geom_text(aes(label = round(area, 1)), 
+            position = position_dodge(width = 0.9), 
+            vjust = -0.3, size = 6) +
+  labs(
+    x = "",
+    y = "Average land size (Ha)"
+  ) +
+  scale_y_continuous(expand = c(0, 0), limits = c(0, 11)) +
+  guides(fill = guide_legend(title = NULL)) +
+  theme_minimal(base_size = 12) +
+  theme(
+    axis.text.x = element_text(family = "Times New Roman", size = 18, color = "black", angle = 45, hjust = 1),
+    axis.text.y = element_text(family = "Times New Roman", size = 18, color = "black"),
+    axis.title.x = element_text(family = "Times New Roman", size = 18, color = "black"),
+    axis.title.y = element_text(family = "Times New Roman", size = 18, color = "black"),
+    legend.text = element_text(family = "Times New Roman", size = 18, color = "black"),
+    plot.title = element_text(family = "Times New Roman", size = 18, color = "black"),
+    plot.subtitle = element_text(family = "Times New Roman", size = 18, color = "black"),
+    plot.caption = element_text(family = "Times New Roman", size = 18, color = "black"),
+    strip.text = element_text(family = "Times New Roman", size = 18, color = "black"),
+    panel.grid.major = element_blank(),
+    panel.grid.minor = element_blank(),
+    axis.line = element_line(color = "black"),
+    axis.ticks.x = element_line(color = "black"),
+    legend.position = "top"
+  )
+
+
+fig_average_landSize_crop
+
+# Save the plot
+ggsave(filename = "fig_average_landSize_crop.png", plot = fig_average_landSize_crop, 
+       #width = 10, height = 6, 
+        width = 4.5,
+       height = 3.5,
+       dpi = "print", bg = "white")
+
+
+  
+```
+
+```{r, warning =FALSE}
+# fig_average_landSize_crop <- ggplot(land_long, aes(x = reorder(main_crop, -area), y = area, fill = land_type)) +
+#   geom_bar(stat = "identity", position = position_dodge(width = 0.9)) +
+#   geom_text(aes(label = round(area, 1)), 
+#             position = position_dodge(width = 0.9), 
+#             vjust = -0.3, size = 6) +
+#   labs(
+#     x = "",
+#     y = "Average land size (Ha)"
+#   ) +
+#   scale_y_continuous(expand = c(0, 0), limits = c(0, 15)) +
+#   scale_fill_manual(values = c("Landholding Size" = "navyblue", "Land Used" = "yellow")) +
+#   guides(fill = guide_legend(title = NULL)) +
+#   theme_minimal(base_size = 12) +
+#   theme(
+#     axis.text.x = element_text(family = "Times New Roman", size = 18, color = "black", angle = 45, hjust = 1),
+#     axis.text.y = element_text(family = "Times New Roman", size = 18, color = "black"),
+#     axis.title.x = element_text(family = "Times New Roman", size = 18, color = "black"),
+#     axis.title.y = element_text(family = "Times New Roman", size = 18, color = "black"),
+#     legend.text = element_text(family = "Times New Roman", size = 18, color = "black"),
+#     plot.title = element_text(family = "Times New Roman", size = 18, color = "black"),
+#     plot.subtitle = element_text(family = "Times New Roman", size = 18, color = "black"),
+#     plot.caption = element_text(family = "Times New Roman", size = 18, color = "black"),
+#     strip.text = element_text(family = "Times New Roman", size = 18, color = "black"),
+#     panel.grid.major = element_blank(),
+#     panel.grid.minor = element_blank(),
+#     axis.line = element_line(color = "black"),
+#     axis.ticks.x = element_line(color = "black"),
+#     legend.position = "top"
+#   )
+# 
+# fig_average_landSize_crop
+```
+
+```{r}
+# Create the data
+rainfed_data <- data.frame(
+  Region = c("Centrale", "Plateaux-Est", "Both regions"),
+  Rainfed = c(96.6, 98.4, 97.2),
+  Irrigated = c(3.4, 1.6, 2.8)
+)
+
+# Reshape to long format
+rainfed_long <- rainfed_data %>%
+  pivot_longer(cols = c("Rainfed", "Irrigated"),
+               names_to = "WaterSource",
+               values_to = "Percentage")
+
+# Plot
+ggplot(rainfed_long, aes(x = Region, y = Percentage, fill = WaterSource)) +
+  geom_bar(stat = "identity", position = "fill") +
+  scale_y_continuous(labels = scales::percent_format()) +
+  scale_fill_manual(values = c("Rainfed" = "#1f77b4", "Irrigated" = "#ff7f0e")) +
+  labs(
+    title = "Proportion of Farmers by Water Source System and Region",
+    x = NULL,
+    y = "Percentage of Farmers",
+    fill = NULL
+  ) +
+  theme_minimal(base_size = 14) +
+  theme(
+    legend.position = "top",
+    axis.text.x = element_text(size = 12),
+    axis.text.y = element_text(size = 12)
+  )
+
+```
+
+```{r, warning=FALSE}
+# Create the data
+water_data <- data.frame(
+  Region = c("Centrale", "Plateaux-Est", "Both regions"),
+  Rainfed = c(96.6, 98.4, 97.2),
+  Irrigated = c(3.4, 1.6, 2.8)
+)
+
+# Reshape to long format
+water_long <- pivot_longer(water_data, cols = -Region, names_to = "Source", values_to = "Percent")
+
+# Plot
+fig_water_source_by_region <- ggplot(water_long, aes(x = Region, y = Percent, fill = Source)) +
+  geom_bar(stat = "identity", position = "stack") +
+  geom_text(aes(label = paste0(round(Percent, 1), "%")), 
+            position = position_stack(vjust = 0.5), size = 6, family = "Times New Roman") +
+  #scale_fill_manual(values = c("Rainfed" = "navy", "Irrigated" = "gold")) +
+  labs(
+    title = "",
+    x = "",
+    y = "Proportion of farmers (%)"
+  ) +
+ theme_minimal(base_size = 12) +
+ theme(
+    axis.text.x = element_text(family = "Times New Roman", size = 18, color = "black", angle = 45, hjust = 1),
+    axis.text.y = element_text(family = "Times New Roman", size = 18, color = "black"),
+    axis.title.x = element_text(family = "Times New Roman", size = 18, color = "black"),
+    axis.title.y = element_text(family = "Times New Roman", size = 18, color = "black"),
+    legend.text = element_text(family = "Times New Roman", size = 18, color = "black"),
+    plot.title = element_text(family = "Times New Roman", size = 18, color = "black"),
+    plot.subtitle = element_text(family = "Times New Roman", size = 18, color = "black"),
+    plot.caption = element_text(family = "Times New Roman", size = 18, color = "black"),
+    strip.text = element_text(family = "Times New Roman", size = 18, color = "black"),
+    panel.grid.major = element_blank(),
+    panel.grid.minor = element_blank(),
+    axis.line = element_line(color = "black"),
+    axis.ticks.x = element_line(color = "black"),
+    legend.position = "top",
+    legend.title = element_blank()
+  )
+
+
+ggsave(filename = "fig_water_source_by_region.png", plot = fig_water_source_by_region, 
+       #width = 10, height = 6, 
+        width = 4.5,
+       height = 3.5,
+       dpi = "print", bg = "white")
+
+fig_water_source_by_region
+
+```
+
+# Save and export data
+
+```{r}
+# Save name_labels as csv
+
+#readr::write_csv(name_labels, "name_labels.csv")
+
+```
+
+```{r}
+# column_labels <- c(
+# 
+# a1 = "Relevant Farmers ID",
+# a2_3 =	"County",
+# a2_4 =	"Subcounty",
+# #a2_5 =	"Village",
+# a4 =	"Do you have access to a phone within your household?",
+# a5 =	"Is this your own phone?",
+# a6 =	"Do you have access to a smartphone or a computer that can take photographs?",
+# a8 =	"Can you access internet using your smartphone or computer?",
+# a3 =	"What language would you be comfortable with in reading a text message?",
+# b1 =	"Year of Birth of the respondent",
+# b2 =	"Observe the Sex of the respondent",
+# 
+# 
+# 
+# )
+# 
+# length(column_labels)
+
+```
+
+```{r}
+# Check the difference in name (colnames(gca_togo_farmer) = 573) = column_labels (has length = 572)
+# 
+# setdiff(names(column_labels), colnames(gca_togo_farmer))
+# setdiff(colnames(gca_togo_farmer), names(column_labels)) # "j1_34" is was in data but not in column_labels. Added.
+#   
+```
+
+```{r}
+# gca_togo_farmer <- gca_togo_farmer %>%
+#   set_variable_labels(.labels = column_labels)
+```
+
+Using the function View() to open the new data in a spreadsheet reveals the column names and labels.
+
+```{r}
+
+# View(gca_togo_farmer)
+
+```
+
+## Generate a data dictionary
+
+```{r}
+# # Data dictionary
+# 
+# gca_togo_farmer_dict <- look_for(gca_togo_farmer, labels = TRUE, values = TRUE) #%>%
+#   #dplyr::select(-c(missing, value_labels))
+# 
+#   kable(gca_togo_farmer_dict)
+#   
+#   #gca_togo_farmer_dict
+
+```
+
+## Generate codebook
+
+```{r}
+# Requires package datawizard
+
+#data_codebook(gca_togo_farmer)
+
+#data_codebook(gca_togo_farmer)
+
+#dim(gca_togo_farmer)
+```
+
+code: data_codebook(gca_togo_farmer)
+
+Error: Error in data.frame(variable_label, values, value_labels, frq, proportions, : arguments imply differing number of rows: 1, 5, 3
+
+## Export data dictionary to CSV
+
+```{r}
+
+#readr::write_csv(gca_togo_farmer_dict, "gca_togo_farmer_dict.csv")
+
+```
+
+## Export data to CSV
+
+```{r}
+
+readr::write_csv(gca_togo_farmer, "gca_togo_farmer.csv")
+
+```
+
+```{r}
+# Export data to xlsx - used_land_clean
+
+write.xlsx(used_land_clean, file = "used_land_clean.xlsx")
+
+```
+
+## Save as R data
+
+```{r}
+
+save(gca_togo_farmer, file = "gca_togo_farmer.RData")
+```
+
+## Export data to SPSS
+
+```{r}
+
+#write.foreign(gca_togo_farmer, "gca_togo_farmer.sav", "gca_togo_farmer", package = "SPSS")
+
+```
+
+## Export data to STATA
+
+```{r}
+
+#write_dta(gca_togo_farmer, "gca_togo_farmer.dta")
+
+```
